@@ -3,9 +3,10 @@ import 'package:birdhelp/main.dart';
 import 'package:birdhelp/services/auth_service.dart';
 import 'package:birdhelp/signup_page.dart';
 import 'package:birdhelp/utils.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:birdhelp/verify_email_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -153,22 +154,25 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future signIn() async {
+  Future<void> signIn() async {
+    final email = emailController.text.trim();
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => Center(child: CircularProgressIndicator()),
     );
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: emailController.text.trim(),
-        password: passwordController.text,
-      );
+      await AuthService.signIn(email, passwordController.text);
       navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       // Ferme seulement l'indicateur : l'utilisateur garde sa saisie.
       navigatorKey.currentState?.pop();
-      Utils.showSnackBar(e.message);
+      Utils.showSnackBar(AuthService.message(e));
+      if (e.code == "email_not_confirmed") {
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(builder: (_) => VerifyEmailPage(email: email)),
+        );
+      }
     }
   }
 }

@@ -1,14 +1,11 @@
 import 'package:birdhelp/mes_signalements.dart';
-import 'package:birdhelp/models/helper.dart';
 import 'package:birdhelp/services/auth_service.dart';
 import 'package:birdhelp/services/remote_service.dart';
 import 'package:birdhelp/utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MyAccountPage extends StatefulWidget {
-  const MyAccountPage({super.key, required this.helper});
-
-  final Helper helper;
+  const MyAccountPage({super.key});
 
   @override
   State<MyAccountPage> createState() => _MyAccountPageState();
@@ -25,7 +22,7 @@ class _MyAccountPageState extends State<MyAccountPage> {
 
   Future<void> _loadCount() async {
     try {
-      final count = await RemoteService().countFiche(widget.helper.email!);
+      final count = await RemoteService().countMyFiches();
       if (mounted) setState(() => _count = count);
     } on ApiException {
       // Le nombre est accessoire : le bouton reste utilisable sans lui.
@@ -33,9 +30,8 @@ class _MyAccountPageState extends State<MyAccountPage> {
   }
 
   Future<void> _openReports() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => MesSignalements(helper: widget.helper)),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const MesSignalements()));
     _loadCount();
   }
 
@@ -58,7 +54,7 @@ class _MyAccountPageState extends State<MyAccountPage> {
         spacing: 16,
         children: [
           Text("Mon compte", style: Theme.of(context).textTheme.headlineMedium),
-          Text(widget.helper.email ?? ""),
+          Text(AuthService.email),
           ElevatedButton.icon(
             style: style,
             icon: const Icon(Icons.emergency_outlined),

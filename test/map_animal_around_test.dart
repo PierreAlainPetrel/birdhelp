@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
 
-const _route = "/coordinates/by_current_position/radius";
+const _route = "POST /rest/v1/rpc/reports_within";
 
 Future<void> _open(
   WidgetTester tester,
@@ -24,8 +24,7 @@ Future<void> _open(
       ),
     ),
   );
-  await tester.pump();
-  await tester.pump();
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -48,9 +47,9 @@ void main() {
   testWidgets("changer le rayon relance une seule recherche et remplace les "
       "résultats", (tester) async {
     final api = FakeApi({
-      _route: (body) => body!["radius"] > 2000
-          ? [ficheJson(), ficheJson(id: 2)]
-          : [ficheJson()],
+      _route: (body) => body["radius_m"] > 2000
+          ? [nearbyJson(), nearbyJson(id: 2)]
+          : [nearbyJson()],
     });
     await _open(tester, api);
     expect(find.text("1 signalement(s) à moins de 2 km"), findsOneWidget);

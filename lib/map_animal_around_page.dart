@@ -264,11 +264,11 @@ class _MapAnimalAroundState extends State<MapAnimalAround> {
                 title: Text(fiche.category),
                 subtitle: Text(date),
               ),
-              if (fiche.photo != null)
+              if (fiche.photoUrl != null)
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 300),
                   child: Image.network(
-                    fiche.photo!,
+                    fiche.photoUrl!,
                     errorBuilder: (_, _, _) => const Text("Photo indisponible"),
                   ),
                 ),
@@ -278,7 +278,7 @@ class _MapAnimalAroundState extends State<MapAnimalAround> {
               ),
               ListTile(
                 leading: const Icon(Icons.palette),
-                title: Text(fiche.animal.color),
+                title: Text(fiche.color),
               ),
               ListTile(
                 leading: const Icon(Icons.description),
@@ -286,7 +286,7 @@ class _MapAnimalAroundState extends State<MapAnimalAround> {
               ),
               ListTile(
                 leading: const Icon(Icons.person),
-                title: Text(fiche.helper.firstName ?? "Anonyme"),
+                title: Text(fiche.authorName ?? "Anonyme"),
               ),
             ],
           ),

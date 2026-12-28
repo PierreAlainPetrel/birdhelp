@@ -1,48 +1,52 @@
-import 'package:birdhelp/models/animals.dart';
-import 'package:birdhelp/models/helper.dart';
 import 'package:latlong2/latlong.dart';
 
-/// Signalement renvoyé par l'API.
+/// Signalement lu dans la base.
 class FichesRetour {
   const FichesRetour({
     required this.id,
-    required this.helper,
-    required this.animal,
-    required this.healthStatus,
     required this.category,
+    required this.healthStatus,
+    required this.color,
+    required this.description,
     required this.date,
     required this.position,
-    this.photo,
-    this.description = "",
+    this.authorName,
+    this.photoPath,
+    this.photoUrl,
   });
 
   final int id;
-  final Helper helper;
-  final Animals animal;
-  final String healthStatus;
   final String category;
+  final String healthStatus;
+  final String color;
+  final String description;
   final DateTime date;
   final LatLng position;
-  final String? photo;
-  final String description;
+  final String? authorName;
 
-  factory FichesRetour.fromJson(Map<String, dynamic> json) {
-    final photo = json["photo"] as String?;
-    final coordinates = json["coordinates"] as Map<String, dynamic>;
+  /// Chemin du fichier, et adresse temporaire pour l'afficher.
+  final String? photoPath;
+  final String? photoUrl;
+
+  factory FichesRetour.fromJson(Map<String, dynamic> json, {String? photoUrl}) {
+    // La recherche par rayon préfixe ces colonnes par « report_ ».
+    final latitude = json["report_latitude"] ?? json["latitude"];
+    final longitude = json["report_longitude"] ?? json["longitude"];
     return FichesRetour(
       id: json["id"],
-      helper: Helper.fromJson(json["helper"]),
-      animal: Animals.fromJson(json["animal"]),
-      healthStatus: json["healthStatus"],
       category: json["category"],
-      date: DateTime.parse(json["date"]),
+      healthStatus: json["health_status"],
+      color: json["color"],
+      description: json["description"],
+      date: DateTime.parse(json["created_at"]).toLocal(),
       position: LatLng(
-        // PHP écrit 48.0 sous la forme 48 : un int côté Dart.
-        (coordinates["latitude"] as num).toDouble(),
-        (coordinates["longitude"] as num).toDouble(),
+        // Un nombre rond arrive sous forme d'entier.
+        (latitude as num).toDouble(),
+        (longitude as num).toDouble(),
       ),
-      photo: photo != null && photo.startsWith("http") ? photo : null,
-      description: json["description"] ?? "",
+      authorName: json["author_name"],
+      photoPath: json["photo_path"],
+      photoUrl: photoUrl,
     );
   }
 }

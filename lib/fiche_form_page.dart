@@ -4,7 +4,6 @@ import 'package:birdhelp/models/categories.dart';
 import 'package:birdhelp/models/fiche.dart';
 import 'package:birdhelp/models/fiche_retour.dart';
 import 'package:birdhelp/models/health_status.dart';
-import 'package:birdhelp/models/helper.dart';
 import 'package:birdhelp/pick_position_page.dart';
 import 'package:birdhelp/services/photo_service.dart';
 import 'package:birdhelp/services/remote_service.dart';
@@ -18,14 +17,12 @@ import 'package:latlong2/latlong.dart';
 class FicheFormPage extends StatefulWidget {
   const FicheFormPage({
     super.key,
-    required this.helper,
     this.fiche,
     this.onCreated,
     this.service,
     this.upload = uploadPhoto,
   });
 
-  final Helper helper;
   final FichesRetour? fiche;
   final VoidCallback? onCreated;
   final RemoteService? service;
@@ -37,7 +34,7 @@ class FicheFormPage extends StatefulWidget {
 
 class _FicheFormPageState extends State<FicheFormPage> {
   late final _service = widget.service ?? RemoteService();
-  late final _color = TextEditingController(text: widget.fiche?.animal.color);
+  late final _color = TextEditingController(text: widget.fiche?.color);
   late final _description = TextEditingController(
     text: widget.fiche?.description,
   );
@@ -48,6 +45,9 @@ class _FicheFormPageState extends State<FicheFormPage> {
   int? _categoryId;
   int? _statusId;
   File? _image;
+
+  /// Chemin de [_image] une fois envoyée : un nouvel essai la réutilise.
+  String? _photoPath;
   String? _error;
   bool _sending = false;
 
@@ -106,7 +106,12 @@ class _FicheFormPageState extends State<FicheFormPage> {
         maxHeight: 1024,
         imageQuality: 75,
       );
-      if (image != null && mounted) setState(() => _image = File(image.path));
+      if (image != null && mounted) {
+        setState(() {
+          _image = File(image.path);
+          _photoPath = null;
+        });
+      }
     } catch (e) {
       Utils.showSnackBar("Photo inaccessible : vérifiez les autorisations.");
     }
@@ -142,19 +147,21 @@ class _FicheFormPageState extends State<FicheFormPage> {
     setState(() => _sending = true);
     try {
       final image = _image;
+      if (image != null) _photoPath ??= await widget.upload(image);
       final fiche = Fiche(
         id: widget.fiche?.id,
-        helper: widget.helper,
         categoryId: _categoryId!,
         healthStatusId: _statusId!,
         position: _position!,
-        date: widget.fiche?.date ?? DateTime.now(),
         color: _color.text.trim(),
         description: _description.text.trim(),
-        photo: image == null ? null : await widget.upload(image),
+        photoPath: _photoPath,
       );
       if (_isUpdate) {
-        await _service.updateFiche(fiche);
+        await _service.updateFiche(
+          fiche,
+          oldPhotoPath: widget.fiche!.photoPath,
+        );
         if (!mounted) return;
         Utils.showSnackBar("Signalement modifié", color: Colors.green);
         Navigator.of(context).pop(true);
@@ -268,6 +275,7 @@ class _FicheFormPageState extends State<FicheFormPage> {
           ),
           TextField(
             controller: _description,
+            maxLength: 2000,
             minLines: 1,
             maxLines: 5,
             decoration: const InputDecoration(
@@ -309,7 +317,7 @@ class _FicheFormPageState extends State<FicheFormPage> {
   }
 
   Widget _photo() {
-    final image = _image, url = widget.fiche?.photo;
+    final image = _image, url = widget.fiche?.photoUrl;
     if (image == null && url == null) {
       return const Text("Pas d'image sélectionnée");
     }

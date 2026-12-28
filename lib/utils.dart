@@ -13,7 +13,7 @@ class Utils {
 
   /// Icône par catégorie. Les clés sont les noms enregistrés en base.
   static const animalIcons = {
-    "Oiseaux": FontAwesomeIcons.crow,
+    "Oiseau": FontAwesomeIcons.crow,
     "Reptile": FontAwesomeIcons.dragon,
     "Mouton": FontAwesomeIcons.hippo,
     "Cheval": FontAwesomeIcons.horse,
@@ -29,12 +29,12 @@ class Utils {
         size: size,
       );
 
-  /// Les clés sont les états enregistrés en base, fautes comprises.
+  /// Les clés sont les états enregistrés en base.
   static const _statusColors = {
-    "animal blésser": Colors.amber,
-    "animal érrant": Colors.blue,
-    "animal mal traité": Colors.red,
-    "animal décéder": Colors.black,
+    "Blessé": Colors.amber,
+    "Errant": Colors.blue,
+    "Maltraité": Colors.red,
+    "Mort": Colors.black,
   };
 
   static Color statusColor(String status) =>

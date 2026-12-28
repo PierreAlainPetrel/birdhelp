@@ -1,8 +1,10 @@
 import 'package:birdhelp/login_page.dart';
+import 'package:birdhelp/services/auth_service.dart';
 import 'package:birdhelp/utils.dart';
+import 'package:birdhelp/verify_email_page.dart';
 import 'package:email_validator/email_validator.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import 'main.dart';
 
@@ -155,15 +157,22 @@ class _SignUpPageState extends State<SignUpPage> {
       builder: (context) => Center(child: CircularProgressIndicator()),
     );
     try {
-      await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: emailController.text.trim(),
-        password: passwordController.text,
+      final email = emailController.text.trim();
+      final created = await AuthService.signUp(email, passwordController.text);
+      navigatorKey.currentState?.pop();
+      if (!created) {
+        Utils.showSnackBar("Un compte existe déjà avec cette adresse");
+        return;
+      }
+      // Connecté d'office si la confirmation par email est désactivée.
+      if (AuthService.session != null) return;
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => VerifyEmailPage(email: email)),
       );
-      navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       // Ferme seulement l'indicateur : l'utilisateur garde sa saisie.
       navigatorKey.currentState?.pop();
-      Utils.showSnackBar(e.message);
+      Utils.showSnackBar(AuthService.message(e));
     }
   }
 }

@@ -1,8 +1,23 @@
-/// Adresse de l'API, à fournir au lancement :
-/// `flutter run --dart-define=API_URL=https://mon-api.example`
+/// Projet Supabase utilisé. Ces deux valeurs sont publiques par nature : ce
+/// sont les règles d'accès de la base qui protègent les données.
 ///
-/// Par défaut : l'API lancée sur l'ordinateur, vue depuis l'émulateur Android.
-const apiUrl = String.fromEnvironment(
-  'API_URL',
-  defaultValue: 'http://10.0.2.2:8000',
+/// Pour viser un autre projet :
+/// `flutter run --dart-define=SUPABASE_URL=… --dart-define=SUPABASE_KEY=…`
+const supabaseUrl = String.fromEnvironment(
+  'SUPABASE_URL',
+  defaultValue: 'https://awpzhoouutmzxvbfonlr.supabase.co',
 );
+const supabaseKey = String.fromEnvironment(
+  'SUPABASE_KEY',
+  defaultValue: 'sb_publishable_qiG5BJiSkG9C-qsNhCztXw_rs5tJhuG',
+);
+
+/// Identifiant client Google de type « Web », le même que dans Supabase.
+const googleWebClientId = String.fromEnvironment(
+  'GOOGLE_WEB_CLIENT_ID',
+  defaultValue: '335305026788-nj7ugvemlskn0b6rlgqvjo2khroavr6c.apps.googleusercontent.com',
+);
+
+/// Adresse ouverte par les liens reçus par email. Elle doit figurer dans les
+/// « Redirect URLs » de Supabase.
+const authRedirectUrl = 'birdhelp://auth';

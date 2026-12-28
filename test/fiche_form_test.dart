@@ -1,22 +1,21 @@
 import 'package:birdhelp/fiche_form_page.dart';
 import 'package:birdhelp/models/fiche_retour.dart';
-import 'package:birdhelp/models/helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
 
-const _helper = Helper(firstName: "Alex", email: "alex@test.fr");
-
 FakeApi _api() => FakeApi({
-  "/categories": (_) => [
+  "GET /rest/v1/categories": (_) => [
     {"id": 5, "name": "Chien"},
     {"id": 6, "name": "Chat"},
   ],
-  "/healthstatus": (_) => [
-    {"id": 2, "status": "animal érrant"},
+  "GET /rest/v1/health_statuses": (_) => [
+    {"id": 2, "name": "Errant"},
   ],
-  "/user/fiche/update/1": (_) => null,
+  "PATCH /rest/v1/reports": (_) => [
+    {"id": 1},
+  ],
 });
 
 void main() {
@@ -24,9 +23,7 @@ void main() {
     final api = _api();
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: FicheFormPage(helper: _helper, service: api.service),
-        ),
+        home: Scaffold(body: FicheFormPage(service: api.service)),
       ),
     );
     await tester.pumpAndSettle();
@@ -48,7 +45,6 @@ void main() {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<bool>(
                 builder: (_) => FicheFormPage(
-                  helper: _helper,
                   fiche: FichesRetour.fromJson(ficheJson()),
                   service: api.service,
                 ),
@@ -66,13 +62,15 @@ void main() {
     await tester.tap(find.text("Enregistrer"));
     await tester.pumpAndSettle();
 
-    final (path, body) = api.requests.last;
-    expect(path, "/user/fiche/update/1");
-    expect(body!["color"], "blanc");
-    expect(body["Animal"], 5);
-    expect(body["healthstatus"], 2);
-    expect(body["geographicCoordinate"], [2.35, 48.0]);
-    expect(body["photo"], isNull);
+    expect(api.requests.last.route, "PATCH /rest/v1/reports");
+    // Pas de photo_path : la photo existante est conservée.
+    expect(api.requests.last.body, {
+      "category_id": 5,
+      "health_status_id": 2,
+      "location": "SRID=4326;POINT(2.35 48.0)",
+      "color": "blanc",
+      "description": "Près du port",
+    });
     expect(find.text("ouvrir"), findsOneWidget);
   });
 }

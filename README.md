@@ -12,20 +12,25 @@ maltraités ou morts, et voir ceux signalés autour de soi.
 
 ## Lancer l'application
 
-L'application a besoin de l'[API](https://github.com/PierreAlainPetrel/API-birdhelp).
-Depuis l'émulateur Android, avec l'API sur le port 8000 de l'ordinateur :
-
 ```bash
 flutter run
 ```
 
-Avec une autre adresse :
+L'application utilise le projet Supabase indiqué dans `lib/config.dart`. Le
+schéma de la base est dans `supabase/` du dépôt
+[API-birdhelp](https://github.com/PierreAlainPetrel/API-birdhelp).
 
-```bash
-flutter run --dart-define=API_URL=https://mon-api.example
-```
+## Réglages Supabase
 
-iOS n'est pas configuré : il manque `ios/Runner/GoogleService-Info.plist`.
+- **Authentication > URL Configuration > Redirect URLs** : ajouter
+  `birdhelp://auth`. Sans lui, les liens reçus par email n'ouvrent pas
+  l'application.
+- **Authentication > Sign In / Providers > Google** : activer, avec le client
+  « Web » de `lib/config.dart`. Le projet Google Cloud doit aussi contenir un
+  client « Android » avec le nom du paquet et l'empreinte SHA-1 de la clé de
+  signature.
+
+La connexion Google n'est pas configurée pour iOS.
 
 ## Vérifier
 
@@ -37,5 +42,5 @@ flutter test
 ## Organisation
 
 - `lib/*_page.dart` : écrans ; `main_page.dart` contient la barre de navigation
-- `lib/services/` : API, connexion, photos (Firebase Storage), position
-- `lib/models/` : données échangées avec l'API
+- `lib/services/` : données, connexion, photos, position
+- `lib/models/` : données échangées avec la base

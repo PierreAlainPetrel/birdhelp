@@ -3,38 +3,60 @@ import 'dart:convert';
 import 'package:birdhelp/services/remote_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Fiche au format exact renvoyé par l'API.
-Map<String, dynamic> ficheJson({int id = 1, String category = "Chien"}) => {
+/// Ligne au format exact renvoyé par `report_details`.
+Map<String, dynamic> ficheJson({int id = 1, String? photo}) => {
   "id": id,
-  "helper": {"id": 1, "FirstName": "Alex", "LastName": "Non renseigner"},
-  "animal": {"id": id, "color": "noir"},
-  "healthStatus": "animal érrant",
-  "category": category,
-  "date": "2022-08-30 11:25:45",
-  "photo": null,
+  "author_id": "moi",
+  "author_name": "Alex",
+  "category_id": 5,
+  "category": "Chien",
+  "health_status_id": 2,
+  "health_status": "Errant",
+  "latitude": 48,
+  "longitude": 2.35,
+  "color": "noir",
   "description": "Près du port",
-  "coordinates": {"id": id, "latitude": 48, "longitude": 2.35},
+  "photo_path": photo,
+  "created_at": "2026-08-30T11:25:45.123+00:00",
 };
 
+/// La même, au format renvoyé par `reports_within`.
+Map<String, dynamic> nearbyJson({int id = 1, String? photo}) {
+  final json = ficheJson(id: id, photo: photo);
+  json["report_latitude"] = json.remove("latitude");
+  json["report_longitude"] = json.remove("longitude");
+  return json;
+}
+
 /// Service branché sur de fausses réponses, qui note les requêtes reçues.
+/// Les routes s'écrivent « MÉTHODE /chemin ».
 class FakeApi {
   FakeApi(this.routes);
 
-  final Map<String, Object? Function(Map<String, dynamic>? body)> routes;
-  final requests = <(String path, Map<String, dynamic>? body)>[];
+  final Map<String, Object? Function(dynamic body)> routes;
+  final requests = <({String route, Uri url, dynamic body})>[];
   int status = 200;
 
   late final service = RemoteService(
-    baseUrl: "http://api.test",
-    client: MockClient((request) async {
-      final body = request.body.isEmpty
-          ? null
-          : jsonDecode(request.body) as Map<String, dynamic>;
-      requests.add((request.url.path, body));
-      final route = routes[request.url.path];
-      if (route == null) return http.Response("", 404);
-      return http.Response.bytes(utf8.encode(jsonEncode(route(body))), status);
-    }),
+    userId: "moi",
+    client: SupabaseClient(
+      "http://api.test",
+      "cle",
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient((request) async {
+        final body = request.body.isEmpty ? null : jsonDecode(request.body);
+        final route = "${request.method} ${request.url.path}";
+        requests.add((route: route, url: request.url, body: body));
+        final answer = routes[route];
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(answer == null ? {} : answer(body))),
+          answer == null ? 404 : status,
+          request: request,
+          headers: {"content-type": "application/json"},
+        );
+      }),
+    ),
   );
 }

@@ -1,15 +1,13 @@
 import 'package:birdhelp/fiche_form_page.dart';
 import 'package:birdhelp/models/fiche_retour.dart';
-import 'package:birdhelp/models/helper.dart';
 import 'package:birdhelp/services/remote_service.dart';
 import 'package:birdhelp/utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 
 class MesSignalements extends StatefulWidget {
-  const MesSignalements({super.key, required this.helper, this.service});
+  const MesSignalements({super.key, this.service});
 
-  final Helper helper;
   final RemoteService? service;
 
   @override
@@ -30,9 +28,7 @@ class _MesSignalementsState extends State<MesSignalements> {
 
   Future<void> _load() async {
     try {
-      final fiches = await _service.getAllFichesByUserMail(
-        widget.helper.email!,
-      );
+      final fiches = await _service.getMyFiches();
       if (!mounted) return;
       setState(() {
         _fiches = fiches;
@@ -46,7 +42,7 @@ class _MesSignalementsState extends State<MesSignalements> {
   Future<void> _edit(FichesRetour fiche) async {
     final updated = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => FicheFormPage(helper: widget.helper, fiche: fiche),
+        builder: (_) => FicheFormPage(fiche: fiche, service: _service),
       ),
     );
     if (updated == true) _load();
@@ -72,7 +68,7 @@ class _MesSignalementsState extends State<MesSignalements> {
     );
     if (confirmed != true) return;
     try {
-      await _service.deleteFicheById(fiche.id, widget.helper.email!);
+      await _service.deleteFiche(fiche);
       if (!mounted) return;
       setState(() => _fiches!.remove(fiche));
       Utils.showSnackBar("Signalement supprimé", color: Colors.green);
@@ -139,9 +135,9 @@ class _MesSignalementsState extends State<MesSignalements> {
         contentPadding: const EdgeInsets.all(16),
         leading: CircleAvatar(
           radius: 28,
-          foregroundImage: fiche.photo == null
+          foregroundImage: fiche.photoUrl == null
               ? null
-              : NetworkImage(fiche.photo!),
+              : NetworkImage(fiche.photoUrl!),
           child: Utils.animalIcon(fiche.category),
         ),
         title: Text(fiche.category),

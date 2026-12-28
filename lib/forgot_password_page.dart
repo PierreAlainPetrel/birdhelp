@@ -1,6 +1,7 @@
 import 'package:birdhelp/utils.dart';
 import 'package:email_validator/email_validator.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:birdhelp/services/auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import 'package:material_ui/material_ui.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
@@ -36,7 +37,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                "Recever un email de réinitialisation de mot de passe",
+                "Recevoir un email de réinitialisation de mot de passe",
                 style: TextStyle(fontSize: 20),
               ),
               SizedBox(height: 10),
@@ -77,17 +78,15 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     );
 
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(
-        email: emailController.text.trim(),
-      );
+      await AuthService.sendPasswordReset(emailController.text.trim());
       Utils.showSnackBar(
-        'Un email de réinitialisation a été envoyé',
+        'Si un compte existe, un email a été envoyé',
         color: Colors.green,
       );
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
-    } on FirebaseAuthException catch (e) {
-      Utils.showSnackBar(e.message);
+    } on AuthException catch (e) {
+      Utils.showSnackBar(AuthService.message(e));
       if (mounted) Navigator.of(context).pop();
     }
   }

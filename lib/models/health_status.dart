@@ -5,5 +5,5 @@ class HealthStatus {
   final String status;
 
   factory HealthStatus.fromJson(Map<String, dynamic> json) =>
-      HealthStatus(id: json["id"], status: json["status"]);
+      HealthStatus(id: json["id"], status: json["name"]);
 }
