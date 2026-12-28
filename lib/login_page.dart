@@ -35,11 +35,7 @@ class _LoginPageState extends State<LoginPage> {
             margin: EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _header(),
-                _inputFields(),
-                if (AuthService.googleAvailable) _googleButton(),
-              ],
+              children: [_header(), _inputFields(), _googleButton()],
             ),
           ),
         ),
@@ -118,8 +114,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         _loginInfo(),
         const SizedBox(height: 10),
-        if (AuthService.googleAvailable)
-          const Text("Ou", style: TextStyle(fontStyle: FontStyle.italic)),
+        const Text("Ou", style: TextStyle(fontStyle: FontStyle.italic)),
       ],
     );
   }

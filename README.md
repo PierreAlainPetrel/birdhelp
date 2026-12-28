@@ -30,7 +30,10 @@ schéma de la base est dans `supabase/` du dépôt
   client « Android » avec le nom du paquet et l'empreinte SHA-1 de la clé de
   signature.
 
-La connexion Google n'est pas configurée pour iOS.
+Sur iOS, Google demande un client « iOS » avec le bundle ID
+`com.pierrealainpetrel.birdhelp`. Son identifiant va dans `lib/config.dart`,
+inversé dans `ios/Runner/Info.plist`, et dans les « Client IDs » de Supabase,
+après le client « Web », séparé par une virgule.
 
 ## Vérifier
 

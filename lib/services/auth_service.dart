@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:birdhelp/config.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -38,8 +41,9 @@ class AuthService {
 
   static bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
 
-  /// Faux sur iOS tant que le client Google iOS n'est pas configuré.
-  static bool get googleAvailable => !_isIos || googleIosClientId.isNotEmpty;
+  /// Google reçoit l'empreinte du nonce et la place dans le jeton ; Supabase
+  /// reçoit l'original et vérifie que les deux correspondent.
+  static final String _googleNonce = _auth.generateRawNonce();
 
   static Future<void>? _googleReady;
 
@@ -47,6 +51,7 @@ class AuthService {
       _googleReady ??= GoogleSignIn.instance.initialize(
         clientId: _isIos ? googleIosClientId : null,
         serverClientId: googleWebClientId,
+        nonce: sha256.convert(utf8.encode(_googleNonce)).toString(),
       );
 
   /// Renvoie `false` si l'utilisateur a annulé.
@@ -62,6 +67,7 @@ class AuthService {
     await _auth.signInWithIdToken(
       provider: OAuthProvider.google,
       idToken: account.authentication.idToken!,
+      nonce: _googleNonce,
     );
     return true;
   }

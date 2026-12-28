@@ -18,9 +18,12 @@ const googleWebClientId = String.fromEnvironment(
   defaultValue: '335305026788-2jf7ppu28vp9759d5cn00lqtqvu2tk3j.apps.googleusercontent.com',
 );
 
-/// Identifiant client Google de type « iOS ». Vide tant qu'il n'est pas créé :
-/// sans lui, le plugin Google ferme l'application au lieu de signaler l'erreur.
-const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+/// Identifiant client Google de type « iOS ». Il doit aussi figurer, inversé,
+/// dans les URL de `ios/Runner/Info.plist` et dans les Client IDs de Supabase.
+const googleIosClientId = String.fromEnvironment(
+  'GOOGLE_IOS_CLIENT_ID',
+  defaultValue: '335305026788-bntj2bkqknd19cpen4e0rq1fg3uqrjuo.apps.googleusercontent.com',
+);
 
 /// Adresse ouverte par les liens reçus par email. Elle doit figurer dans les
 /// « Redirect URLs » de Supabase.
