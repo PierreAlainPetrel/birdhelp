@@ -1,4 +1,5 @@
 import 'package:birdhelp/config.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -35,10 +36,18 @@ class AuthService {
   static Future<void> updatePassword(String password) =>
       _auth.updateUser(UserAttributes(password: password));
 
+  static bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Faux sur iOS tant que le client Google iOS n'est pas configuré.
+  static bool get googleAvailable => !_isIos || googleIosClientId.isNotEmpty;
+
   static Future<void>? _googleReady;
 
-  static Future<void> _initGoogle() => _googleReady ??= GoogleSignIn.instance
-      .initialize(serverClientId: googleWebClientId);
+  static Future<void> _initGoogle() =>
+      _googleReady ??= GoogleSignIn.instance.initialize(
+        clientId: _isIos ? googleIosClientId : null,
+        serverClientId: googleWebClientId,
+      );
 
   /// Renvoie `false` si l'utilisateur a annulé.
   static Future<bool> signInWithGoogle() async {

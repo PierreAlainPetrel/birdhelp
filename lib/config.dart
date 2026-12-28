@@ -18,6 +18,10 @@ const googleWebClientId = String.fromEnvironment(
   defaultValue: '335305026788-2jf7ppu28vp9759d5cn00lqtqvu2tk3j.apps.googleusercontent.com',
 );
 
+/// Identifiant client Google de type « iOS ». Vide tant qu'il n'est pas créé :
+/// sans lui, le plugin Google ferme l'application au lieu de signaler l'erreur.
+const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+
 /// Adresse ouverte par les liens reçus par email. Elle doit figurer dans les
 /// « Redirect URLs » de Supabase.
 const authRedirectUrl = 'birdhelp://auth';

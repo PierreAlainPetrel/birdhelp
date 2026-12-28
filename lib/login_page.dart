@@ -28,14 +28,18 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        body: SingleChildScrollView(
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
           child: Container(
             margin: EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [_header(), _inputFields(), _googleButton()],
+              children: [
+                _header(),
+                _inputFields(),
+                if (AuthService.googleAvailable) _googleButton(),
+              ],
             ),
           ),
         ),
@@ -60,6 +64,8 @@ class _LoginPageState extends State<LoginPage> {
       children: [
         TextField(
           controller: emailController,
+          keyboardType: TextInputType.emailAddress,
+          autocorrect: false,
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             hintText: 'Adresse mail',
@@ -92,7 +98,7 @@ class _LoginPageState extends State<LoginPage> {
           onPressed: signIn,
           style: ElevatedButton.styleFrom(
             shape: StadiumBorder(),
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 32),
           ),
           child: const Text("Se connecter", style: TextStyle(fontSize: 20)),
         ),
@@ -112,7 +118,8 @@ class _LoginPageState extends State<LoginPage> {
         ),
         _loginInfo(),
         const SizedBox(height: 10),
-        Text("Ou", style: TextStyle(fontStyle: FontStyle.italic)),
+        if (AuthService.googleAvailable)
+          const Text("Ou", style: TextStyle(fontStyle: FontStyle.italic)),
       ],
     );
   }

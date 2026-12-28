@@ -24,11 +24,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Text("Réinitialiser le mot de passe"),
-      ),
+      appBar: AppBar(title: Text("Réinitialiser le mot de passe")),
       body: Padding(
         padding: EdgeInsets.all(16),
         child: Form(
@@ -44,6 +40,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               TextFormField(
                 controller: emailController,
                 cursorColor: Colors.green,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(labelText: "Email"),
                 autovalidateMode: AutovalidateMode.onUserInteraction,

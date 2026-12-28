@@ -29,9 +29,9 @@ class _SignUpPageState extends State<SignUpPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        body: SingleChildScrollView(
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -68,6 +68,8 @@ class _SignUpPageState extends State<SignUpPage> {
                 ? 'Entrer une adresse mail valide'
                 : null,
             controller: emailController,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
               hintText: "Votre email",
