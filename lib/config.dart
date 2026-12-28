@@ -15,7 +15,7 @@ const supabaseKey = String.fromEnvironment(
 /// Identifiant client Google de type « Web », le même que dans Supabase.
 const googleWebClientId = String.fromEnvironment(
   'GOOGLE_WEB_CLIENT_ID',
-  defaultValue: '335305026788-nj7ugvemlskn0b6rlgqvjo2khroavr6c.apps.googleusercontent.com',
+  defaultValue: '335305026788-2jf7ppu28vp9759d5cn00lqtqvu2tk3j.apps.googleusercontent.com',
 );
 
 /// Adresse ouverte par les liens reçus par email. Elle doit figurer dans les
