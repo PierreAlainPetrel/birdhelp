@@ -1,114 +1,101 @@
 import 'dart:async';
 
+import 'package:birdhelp/main_page.dart';
+import 'package:birdhelp/models/helper.dart';
+import 'package:birdhelp/services/auth_service.dart';
 import 'package:birdhelp/utils.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'acceuil_page.dart';
-
+/// Bloque l'accès à l'application tant que l'email n'est pas vérifié.
 class VerifyEmailPage extends StatefulWidget {
-  const VerifyEmailPage({Key? key}) : super(key: key);
+  const VerifyEmailPage({super.key});
 
   @override
-  _VerifyEmailPageState createState() => _VerifyEmailPageState();
+  State<VerifyEmailPage> createState() => _VerifyEmailPageState();
 }
 
 class _VerifyEmailPageState extends State<VerifyEmailPage> {
-  bool canResendEmail = false;
-  bool isEmailVerified = false;
-  Timer? timer;
+  bool _canResend = false;
+  bool _verified = FirebaseAuth.instance.currentUser!.emailVerified;
+  Timer? _checkTimer;
+  Timer? _resendTimer;
 
   @override
   void initState() {
     super.initState();
-    isEmailVerified = FirebaseAuth.instance.currentUser!.emailVerified;
-
-    if (!isEmailVerified) {
-      sendVerificationEmail();
-
-      timer = Timer.periodic(Duration(seconds: 3), (_) => checkEmailVerified());
-    }
+    if (_verified) return;
+    _sendEmail();
+    _checkTimer = Timer.periodic(const Duration(seconds: 3), (_) => _check());
   }
 
   @override
   void dispose() {
-    timer?.cancel();
+    _checkTimer?.cancel();
+    _resendTimer?.cancel();
     super.dispose();
   }
 
-  Future checkEmailVerified() async {
-    await FirebaseAuth.instance.currentUser!.reload();
-
-    setState(() {
-      isEmailVerified = FirebaseAuth.instance.currentUser!.emailVerified;
-    });
-
-    if (isEmailVerified) timer?.cancel();
+  Future<void> _check() async {
+    try {
+      await FirebaseAuth.instance.currentUser?.reload();
+    } on FirebaseAuthException {
+      return; // Nouvel essai au prochain passage.
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (!mounted || user == null || !user.emailVerified) return;
+    _checkTimer?.cancel();
+    setState(() => _verified = true);
   }
 
-  Future sendVerificationEmail() async {
+  Future<void> _sendEmail() async {
+    setState(() => _canResend = false);
     try {
-      final user = FirebaseAuth.instance.currentUser!;
-      await user.sendEmailVerification();
-
-      setState(() => canResendEmail = false);
-      await Future.delayed(Duration(seconds: 30));
-      setState(() => canResendEmail = true);
-    } catch (e) {
-      Utils.showSnackBar(e.toString());
+      await FirebaseAuth.instance.currentUser!.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      Utils.showSnackBar(e.message);
     }
+    if (!mounted) return;
+    _resendTimer = Timer(
+      const Duration(seconds: 30),
+      () => setState(() => _canResend = true),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (isEmailVerified) {
-      return AcceuilPage();
-    } else {
-      return Scaffold(
-        appBar: AppBar(
-          title: Text("Verifié vos mails"),
-        ),
-        body: Padding(
-          padding: EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                "Un email à été envoyer",
-                style: TextStyle(fontSize: 20),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: 24),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: Size.fromHeight(50),
-                ),
-                onPressed: canResendEmail ? sendVerificationEmail : null,
-                icon: Icon(
-                  Icons.email,
-                  size: 32,
-                ),
-                label: Text(
-                  'Renvoyer mail',
-                  style: TextStyle(fontSize: 24),
-                ),
-              ),
-              SizedBox(height: 8),
-              TextButton(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: Size.fromHeight(50),
-                ),
-                onPressed: () => FirebaseAuth.instance.signOut(),
-                child: Text(
-                  "Annuler",
-                  style: TextStyle(fontSize: 24),
-                ),
-              ),
-            ],
-          ),
-        ),
+    if (_verified) {
+      final user = FirebaseAuth.instance.currentUser!;
+      return MainPage(
+        helper: Helper(firstName: user.displayName, email: user.email),
       );
     }
+    return Scaffold(
+      appBar: AppBar(title: const Text("Vérifiez vos mails")),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            const Text(
+              "Un email de vérification a été envoyé",
+              style: TextStyle(fontSize: 20),
+              textAlign: TextAlign.center,
+            ),
+            ElevatedButton.icon(
+              onPressed: _canResend ? _sendEmail : null,
+              icon: const Icon(Icons.email),
+              label: const Text("Renvoyer l'email"),
+            ),
+            const TextButton(
+              onPressed: AuthService.signOut,
+              child: Text("Annuler"),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

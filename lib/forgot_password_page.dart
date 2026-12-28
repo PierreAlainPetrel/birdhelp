@@ -1,13 +1,13 @@
 import 'package:birdhelp/utils.dart';
 import 'package:email_validator/email_validator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
-  const ForgotPasswordPage({Key? key}) : super(key: key);
+  const ForgotPasswordPage({super.key});
 
   @override
-  _ForgotPasswordPageState createState() => _ForgotPasswordPageState();
+  State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
 }
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
@@ -26,7 +26,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text("Réinitialiser mot de passe"),
+        title: Text("Réinitialiser le mot de passe"),
       ),
       body: Padding(
         padding: EdgeInsets.all(16),
@@ -39,9 +39,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 "Recever un email de réinitialisation de mot de passe",
                 style: TextStyle(fontSize: 20),
               ),
-              SizedBox(
-                height: 10,
-              ),
+              SizedBox(height: 10),
               TextFormField(
                 controller: emailController,
                 cursorColor: Colors.green,
@@ -50,20 +48,18 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (email) =>
                     email != null && !EmailValidator.validate(email)
-                        ? 'Entrer un email valide'
-                        : null,
+                    ? 'Entrer un email valide'
+                    : null,
               ),
-              SizedBox(
-                height: 10,
-              ),
+              SizedBox(height: 10),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   minimumSize: Size.fromHeight(50),
                 ),
                 onPressed: resetPassword,
                 icon: Icon(Icons.email_outlined),
-                label: Text("Réinitialisé mot de passe"),
-              )
+                label: Text("Réinitialiser le mot de passe"),
+              ),
             ],
           ),
         ),
@@ -71,27 +67,28 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     );
   }
 
-  Future resetPassword() async {
+  Future<void> resetPassword() async {
+    if (!formKey.currentState!.validate()) return;
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => Center(
-        child: CircularProgressIndicator(),
-      ),
+      builder: (context) => Center(child: CircularProgressIndicator()),
     );
 
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(
         email: emailController.text.trim(),
       );
-      Utils.showSnackBar('Un email de réinitialisation à été envoyer');
+      Utils.showSnackBar(
+        'Un email de réinitialisation a été envoyé',
+        color: Colors.green,
+      );
+      if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
-    }on FirebaseAuthException catch (e){
-      print(e);
+    } on FirebaseAuthException catch (e) {
       Utils.showSnackBar(e.message);
-      Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop();
     }
-
   }
 }

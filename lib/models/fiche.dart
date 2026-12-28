@@ -1,63 +1,43 @@
-// To parse this JSON data, do
-//
-//     final fiche = ficheFromJson(jsonString);
-
-import 'dart:convert';
-
 import 'package:birdhelp/models/helper.dart';
+import 'package:latlong2/latlong.dart';
 
-Fiche ficheFromJson(String str) => Fiche.fromJson(json.decode(str));
-
-String ficheToJson(Fiche data) => json.encode(data.toJson());
-
+/// Signalement envoyé à l'API (création et modification).
 class Fiche {
-  Fiche({
+  const Fiche({
     this.id,
-    this.helper,
-    required this.animal,
-    required this.geographicCoordinate,
+    required this.helper,
+    required this.categoryId,
+    required this.healthStatusId,
+    required this.position,
     required this.date,
-    this.photo,
-    required this.healthstatus,
-    required this.description,
-    required this.category,
     required this.color,
+    required this.description,
+    this.photo,
   });
 
-  int? id;
-  Helper? helper;
-  int? animal;
-  List<double> geographicCoordinate;
-  DateTime? date;
-  String? photo;
-  int? healthstatus;
-  String? description;
-  int? category;
-  String? color;
+  final int? id;
+  final Helper helper;
+  final int categoryId;
+  final int healthStatusId;
+  final LatLng position;
+  final DateTime date;
+  final String color;
+  final String description;
 
-  factory Fiche.fromJson(Map<String, dynamic> json) => Fiche(
-    id: json["id"],
-    helper: Helper.fromJson(json["helper"]),
-    animal: json["Animal"],
-    geographicCoordinate: List<double>.from(json["geographicCoordinate"].map((x) => x)),
-    date: DateTime.parse(json["date"]),
-    photo: json["photo"],
-    healthstatus: json["healthstatus"],
-    description: json["description"],
-    category: json["category"],
-    color: json["color"],
-  );
+  /// `null` lors d'une modification : la photo existante est conservée.
+  final String? photo;
 
   Map<String, dynamic> toJson() => {
     "id": id,
-    "helper": helper?.toJson(),
-    "Animal": animal,
-    "geographicCoordinate": List<dynamic>.from(geographicCoordinate.map((x) => x)),
-    "date": date?.toIso8601String(),
+    "helper": helper.toJson(),
+    "Animal": categoryId,
+    "category": categoryId,
+    // L'API attend [longitude, latitude].
+    "geographicCoordinate": [position.longitude, position.latitude],
+    "date": date.toIso8601String(),
     "photo": photo,
-    "healthstatus": healthstatus,
+    "healthstatus": healthStatusId,
     "description": description,
-    "category": category,
     "color": color,
   };
 }

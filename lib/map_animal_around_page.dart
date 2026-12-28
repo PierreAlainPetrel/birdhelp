@@ -1,361 +1,297 @@
+import 'dart:math';
 
+import 'package:birdhelp/map_tiles.dart';
 import 'package:birdhelp/models/fiche_retour.dart';
+import 'package:birdhelp/services/location_service.dart';
 import 'package:birdhelp/services/remote_service.dart';
 import 'package:birdhelp/utils.dart';
-import 'package:birdhelp/widget.dart';
-import 'package:fluttertoast/fluttertoast.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:birdhelp/models/coordinates.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:location/location.dart';
-import 'package:positioned_tap_detector_2/positioned_tap_detector_2.dart';
 
 class MapAnimalAround extends StatefulWidget {
-  const MapAnimalAround({Key? key}) : super(key: key);
+  const MapAnimalAround({
+    super.key,
+    this.service,
+    this.locate = getCurrentPosition,
+  });
+
+  final RemoteService? service;
+  final Future<LatLng> Function() locate;
 
   @override
-  _MapAnimalAroundState createState() => _MapAnimalAroundState();
+  State<MapAnimalAround> createState() => _MapAnimalAroundState();
 }
 
 class _MapAnimalAroundState extends State<MapAnimalAround> {
-  double radiusMeter = 2000;
-  String labelRadius = "";
-  double lat = 0.0;
-  double long = 0.0;
-  List<LatLng> tappedPoints = [];
-  bool isLoaded = false;
-  List<Marker> markers = [];
-  List<Coordinate> coordinates = [];
-  List<FichesRetour> fichesRetour = [];
+  late final _service = widget.service ?? RemoteService();
+  final _mapController = MapController();
+
+  double _radius = 2000;
+  LatLng? _position;
+  String? _error;
+  List<FichesRetour> _fiches = [];
+  bool _loading = false;
+
+  /// Numéro de la dernière recherche : une réponse en retard est ignorée.
+  int _search = 0;
 
   @override
   void initState() {
     super.initState();
-    getCurrentLocation();
-    setState(() {
-      labelRadius = radiusMeter.round().toString();
-    });
+    _locate();
   }
 
-  getCurrentLocation() async {
-    final Location location = Location();
-    LocationData _locationData = await location.getLocation();
-    setState(() {
-      lat = _locationData.latitude!;
-      long = _locationData.longitude!;
-      //on ajoute le marker de position de l'utilisateur
-      addmarkerOnActualPosition(markers, LatLng(lat, long));
-      //On recherche mes fiches et les positions des animaux a proximité avec le parametre variable radius meter
-      getFichesAroundRadius();
-    });
-
-  }
-
-  getFichesAroundRadius() async {
-    //coordonné de l'utulisateur
-    Coordinate currentPosition = new Coordinate(
-        id: 0, latitude: lat, longitude: long);
-    //fiches retour en fonction du parametre radius meter variable et de la current position de l'utilisateur
-    fichesRetour = (await RemoteService()
-        .getFicheRetourByRadius(currentPosition, radiusMeter))!;
-    for (var coord in fichesRetour!) {
-      double lati = coord.coordinates!.latitude;
-      double longi = coord.coordinates!.longitude;
-      LatLng latLng = LatLng(lati, longi);
-      setState(() {
-        tappedPoints.add(latLng);
-      });
-      setState(() {
-        isLoaded =true;
-      });
+  Future<void> _locate() async {
+    setState(() => _error = null);
+    try {
+      final position = await widget.locate();
+      if (!mounted) return;
+      setState(() => _position = position);
+      await _loadFiches();
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _error = e is LocationException
+            ? e.message
+            : "Position introuvable.",
+      );
     }
   }
 
-
-
-  addmarkerOnActualPosition(List<Marker> list, LatLng latlng) {
-    //Ajoute le marker de postion actuel de l'user
-    var marker = Marker(
-      point: latlng,
-      builder: (ctx) => Container(
-        child: IconButton(
-          icon: const Icon(
-            Icons.circle,
-            color: Colors.blue,
-            size: 20,
-          ),
-          onPressed: () {},
-        ),
-      ),
-    );
-
-    list.add(marker);
+  Future<void> _loadFiches() async {
+    final search = ++_search;
+    setState(() => _loading = true);
+    var fiches = <FichesRetour>[];
+    try {
+      fiches = await _service.getFicheRetourByRadius(_position!, _radius);
+    } on ApiException catch (e) {
+      if (mounted && search == _search) Utils.showSnackBar(e.message);
+    }
+    if (!mounted || search != _search) return;
+    setState(() {
+      _fiches = fiches;
+      _loading = false;
+    });
   }
+
+  void _changeRadius(double radius) {
+    setState(() => _radius = radius);
+    _mapController.move(_position!, _zoomFor(radius));
+    _loadFiches();
+  }
+
+  /// Zoom auquel le cercle de recherche tient à l'écran.
+  static double _zoomFor(double radius) => 13 - log(radius / 2000) / ln2;
+
+  static String _formatRadius(double radius) => "${(radius / 1000).round()} km";
 
   @override
   Widget build(BuildContext context) {
+    final position = _position;
+    return Column(
+      children: [
+        AppBar(
+          primary: false,
+          automaticallyImplyLeading: false,
+          title: const Text("Animaux proches"),
+          actions: [
+            IconButton(
+              tooltip: "Rayon et légende",
+              onPressed: position == null ? null : _showSettings,
+              icon: const Icon(Icons.tune),
+            ),
+          ],
+        ),
+        Expanded(child: position == null ? _waiting() : _map(position)),
+      ],
+    );
+  }
 
-    //Pour chaque point geographique de fiche retour
-    tappedPoints.forEach((element) {
-      //initialise des markers par defaut
-      IconData icon = FontAwesomeIcons.mapPin;
-      FichesRetour fiche = FichesRetour();
-      Color color = Colors.white;
+  Widget _waiting() {
+    if (_error == null) return const Center(child: CircularProgressIndicator());
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_error!, textAlign: TextAlign.center),
+          TextButton(onPressed: _locate, child: const Text("Réessayer")),
+        ],
+      ),
+    );
+  }
 
-      //Pour chaque fiche retour
-      fichesRetour.forEach((item) {
-        //compare si la fiche retour correpond a ce poitn geographique
-        if (item.coordinates?.latitude == element.latitude &&
-            item.coordinates?.longitude == element.longitude) {
-          //On personnalise les markers et on ajoute la fiche retour coorespondant au point geographique
-          setState(() {
-            icon = Utils.animalIcon(item.category!);
-            color = Utils.iconColor(item.healthStatus!);
-            fiche = item;
-            return;
-          });
-        }
-      });
-      //Création du marker physique
-      var marker = Marker(
-        point: LatLng(element.latitude, element.longitude),
-        builder: (ctx) => Container(
-          child: IconButton(
-            onPressed: () {
-              _showBottomSheet(context, fiche);
-            },
-            icon: Icon(
-              icon,
-              color: color,
-              size: 20,
+  Widget _map(LatLng position) {
+    final radius = _formatRadius(_radius);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(
+            _loading
+                ? "Recherche en cours…"
+                : _fiches.isEmpty
+                ? "Aucun animal signalé à moins de $radius"
+                : "${_fiches.length} signalement(s) à moins de $radius",
+          ),
+        ),
+        Expanded(
+          child: FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: position,
+              initialZoom: _zoomFor(_radius),
+            ),
+            children: [
+              openStreetMapTiles(),
+              CircleLayer(
+                circles: [
+                  CircleMarker(
+                    point: position,
+                    color: Colors.blue.withValues(alpha: 0.15),
+                    borderColor: Colors.blue,
+                    borderStrokeWidth: 2,
+                    useRadiusInMeter: true,
+                    radius: _radius,
+                  ),
+                ],
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: position,
+                    child: const Icon(
+                      Icons.circle,
+                      color: Colors.blue,
+                      size: 20,
+                    ),
+                  ),
+                  for (final fiche in _fiches)
+                    Marker(
+                      key: ValueKey(fiche.id),
+                      point: fiche.position,
+                      width: 44,
+                      height: 44,
+                      child: IconButton(
+                        onPressed: () => _showFiche(fiche),
+                        icon: Utils.animalIcon(
+                          fiche.category,
+                          color: Utils.statusColor(fiche.healthStatus),
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              openStreetMapAttribution(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showSettings() {
+    var radius = _radius;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                Text("Rayon de recherche : ${_formatRadius(radius)}"),
+                Slider(
+                  value: radius,
+                  min: 1000,
+                  max: 200000,
+                  divisions: 199,
+                  label: _formatRadius(radius),
+                  onChanged: (value) => setSheetState(() => radius = value),
+                  // Une seule recherche, quand le curseur est relâché.
+                  onChangeEnd: _changeRadius,
+                ),
+                const Text("Couleurs"),
+                const Wrap(
+                  spacing: 12,
+                  children: [
+                    Text("Blessé", style: TextStyle(color: Colors.amber)),
+                    Text("Errant", style: TextStyle(color: Colors.blue)),
+                    Text("Maltraité", style: TextStyle(color: Colors.red)),
+                    Text("Mort", style: TextStyle(color: Colors.black)),
+                  ],
+                ),
+                const Text("Animaux"),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    for (final category in Utils.animalIcons.keys)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          Utils.animalIcon(category, size: 18),
+                          Text(category),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
-      );
-      setState(() {
-        //on met a jour la page
-        markers.add(marker);
-      });
-    });
-
-    //rayon de recherche
-    final circleMarkers = <CircleMarker>[
-      CircleMarker(
-
-          point: LatLng(lat, long),
-          color: Colors.blue.withOpacity(0.15),
-          borderStrokeWidth: 2,
-          useRadiusInMeter: true,
-          radius: radiusMeter),
-    ];
-
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Localiser les animaux proches"),
-        actions: [
-          IconButton(
-              onPressed: () => _showBottomConfiguration(),
-              icon: Icon(Icons.build)),
-        ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Visibility(
-          visible: isLoaded,
-          replacement: const Center(
-            child: CircularProgressIndicator(),
-          ),
-          child: Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 8, bottom: 8),
-                child: Text('Cliquer sur l\'animal pour en savoir plus'),
-              ),
-              Flexible(
-                child: FlutterMap(
-                  layers: [
-                    TileLayerOptions(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'dev.fleaflet.flutter_map.example',
-                    ),
-                    CircleLayerOptions(circles: circleMarkers),
-                    MarkerLayerOptions(markers: [
-                      for (int i = 0; i < markers.length; i++) markers[i]
-                    ]),
+    );
+  }
 
-                  ],
-                  options: MapOptions(
-                    center: LatLng(lat, long),
-                    zoom: 13,
-                    onTap: _handleTap,
+  void _showFiche(FichesRetour fiche) {
+    final date = MaterialLocalizations.of(context).formatShortDate(fiche.date);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Utils.animalIcon(fiche.category),
+                title: Text(fiche.category),
+                subtitle: Text(date),
+              ),
+              if (fiche.photo != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 300),
+                  child: Image.network(
+                    fiche.photo!,
+                    errorBuilder: (_, _, _) => const Text("Photo indisponible"),
                   ),
                 ),
+              ListTile(
+                leading: const Icon(Icons.monitor_heart),
+                title: Text(fiche.healthStatus),
+              ),
+              ListTile(
+                leading: const Icon(Icons.palette),
+                title: Text(fiche.animal.color),
+              ),
+              ListTile(
+                leading: const Icon(Icons.description),
+                title: Text(fiche.description),
+              ),
+              ListTile(
+                leading: const Icon(Icons.person),
+                title: Text(fiche.helper.firstName ?? "Anonyme"),
               ),
             ],
           ),
         ),
       ),
-      bottomNavigationBar: CustomWidgets.bottomAppBar(context),
     );
-  }
-
-  void _handleTap(TapPosition tapPosition, LatLng latlng) {}
-
-  void _handleLongPress(TapPosition tapPosition, LatLng latlng) {}
-
-  _showBottomConfiguration() {
-    return showModalBottomSheet(
-        context: context,
-        builder: (builder) {
-          return StatefulBuilder(builder: (context,state){
-            return Container(
-              color: Colors.white,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text("Paramètre de recherche",style: TextStyle(fontSize: 20)),
-                  SizedBox(height: 8),
-                  Text("Modifier le rayon de recherche"),
-                  Slider(
-                    value: radiusMeter,
-                    min: 2000,
-                    max: 200000,
-                    label: labelRadius,
-                    onChanged: (double value) {
-                    updated(state, value);
-                    },
-                  ),
-                  SizedBox(height: 8),
-                  Text("Code couleur de la légende"),
-                  ListTile(
-                    leading: new Icon(Icons.format_paint),
-                    title: Row(
-                      children: [
-                        Text("Blésser -",style:TextStyle(color: Colors.amber) ),
-                        Text(" Errant -",style:TextStyle(color:Colors.blue)),
-                        Text(" Mal-traité -",style:TextStyle(color:Colors.red)),
-                        Text(" Mort",style:TextStyle(color:Colors.black)),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text("Icone Animaux"),
-                  ListTile(
-                    leading: new Icon(Icons.info),
-                    title: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(FontAwesomeIcons.crow),
-                        Text(" Oiseaux " ),
-                        Icon(FontAwesomeIcons.dragon),
-                        Text("  Reptile " ),
-                        Icon(FontAwesomeIcons.hippo),
-                        Text("  Mouton " ),
-                      ],
-                    ),
-                  ),
-                  ListTile(
-                    title: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(FontAwesomeIcons.horse),
-                        Text(" Cheval " ),
-                        Icon(FontAwesomeIcons.dog),
-                        Text(" Chien " ),
-                        Icon(FontAwesomeIcons.cat),
-                        Text(" Chat " ),
-                      ],
-                    ),
-                  ),
-                  ListTile(
-
-                    title: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(FontAwesomeIcons.question),
-                        Text(" Autre " )
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          });
-        });
-  }
-  Future<void> updated(StateSetter updateState, value) async {
-    //mis a jour de l'etat du bottom sheet
-    updateState(() {
-      radiusMeter = value;
-      labelRadius = radiusMeter.round().toString();
-    });
-    //mis a jour de letat de la carte
-    setState(() {
-      radiusMeter = value;
-      labelRadius = radiusMeter.round().toString();
-      getFichesAroundRadius();
-    });
-  }
-  _showBottomSheet(context, FichesRetour fiche) async {
-    return showModalBottomSheet(
-        context: context,
-        builder: (builder) {
-          return Container(
-              color: Colors.white,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(fiche.category!),
-                  Text(fiche.date.toString()),
-                  ListTile(
-                    leading: new Icon(Icons.photo),
-                    title: new Text('Voir la photo'),
-                    onTap: () {
-                      showModalBottomSheet(
-                          context: context,
-                          builder: (builder) {
-                            return Container(
-                              color: Colors.white,
-                              child: Image.network(fiche.photo!),
-                            );
-                          });
-                    },
-                  ),
-                  ListTile(
-                    leading: new Icon(Icons.monitor_heart),
-                    title: Text(fiche.healthStatus ?? "Pas d'information"),
-                    onTap: () {
-                      Fluttertoast.showToast(msg: 'Développement en cours');
-                    },
-                  ),
-                  ListTile(
-                    leading: new Icon(Icons.description),
-                    title: Text(fiche.description ?? "Pas d'information"),
-                    onTap: () {
-                      Fluttertoast.showToast(msg: 'Développement en cours');
-                    },
-                  ),
-                  ListTile(
-                    leading: new Icon(FontAwesomeIcons.hireAHelper),
-                    title:
-                        new Text("Helper : ${fiche.helper?.email.toString()}"),
-                    onTap: () {
-                      Fluttertoast.showToast(msg: 'Développement en cours');
-                    },
-                  ),
-                  ListTile(
-                    leading: new Icon(Icons.share),
-                    title: new Text('Partager cette fiche'),
-                    onTap: () {
-                      Fluttertoast.showToast(msg: 'Développement en cours');
-                    },
-                  ),
-                ],
-              ));
-        });
   }
 }

@@ -24,6 +24,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Pour photographier l'animal à signaler.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pour joindre une photo de l'animal à signaler.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pour localiser l'animal et afficher les signalements proches.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

@@ -1,213 +1,104 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:birdhelp/main.dart';
+import 'package:birdhelp/config.dart';
 import 'package:birdhelp/models/categories.dart';
-import 'package:birdhelp/models/coordinates.dart';
-import 'package:birdhelp/models/fiche_around_radius.dart';
+import 'package:birdhelp/models/fiche.dart';
 import 'package:birdhelp/models/fiche_retour.dart';
 import 'package:birdhelp/models/health_status.dart';
-import 'package:birdhelp/success_add_fiche.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 
-import '../acceuil_page.dart';
-import '../models/animals.dart';
-import '../models/fiche.dart';
-import '../models/helper.dart';
-import '../utils.dart';
+class ApiException implements Exception {
+  const ApiException(this.message);
 
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Tous les appels à l'API passent par cette classe. Chaque méthode lève une
+/// [ApiException] en cas d'échec : c'est à l'écran de l'afficher.
 class RemoteService {
-  var client = http.Client();
-  final apiUrl =
-      "https://c489-2a01-cb06-30c-2200-d053-1e48-1518-534c.eu.ngrok.io";
+  RemoteService({http.Client? client, this._baseUrl = apiUrl})
+    : _client = client ?? http.Client();
 
-  Future<List<Categories>?> getCategories() async {
-    var uri = Uri.parse("$apiUrl/categories");
-    var response = await client.get(uri);
+  final http.Client _client;
+  final String _baseUrl;
 
-    if (response.statusCode == 200) {
-      var json = response.body;
-      return categoriesFromJson(json);
-    }
-  }
+  static const _timeout = Duration(seconds: 15);
 
-  Future<List<HealthStatus>?> getStatus() async {
-    var url = Uri.parse("$apiUrl/healthstatus");
-    var responseStatus = await client.get(url);
+  Future<List<Categories>> getCategories() async =>
+      _list(await _get("/categories"), Categories.fromJson);
 
-    if (responseStatus.statusCode == 200) {
-      var jsonStatus = responseStatus.body;
-      return healthStatusFromJson(jsonStatus);
-    }
-  }
+  Future<List<HealthStatus>> getStatus() async =>
+      _list(await _get("/healthstatus"), HealthStatus.fromJson);
 
-  Future postFiche(Fiche fiche, context) async {
+  Future<List<FichesRetour>> getAllFichesByUserMail(String mail) async => _list(
+    await _get("/user/fiches/${Uri.encodeComponent(mail)}"),
+    FichesRetour.fromJson,
+  );
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => Center(
-        child: CircularProgressIndicator(),
-      ),
-    );
-  try{
-    var url = Uri.parse("$apiUrl/fiche");
-    var ficheparse = ficheToJson(fiche);
-    var response = await client.post(url,
-        headers: {HttpHeaders.contentTypeHeader: "application/json"},
-        body: ficheparse);
+  Future<List<FichesRetour>> getFicheRetourByRadius(
+    LatLng position,
+    double radiusMeter,
+  ) async => _list(
+    await _post("/coordinates/by_current_position/radius", {
+      "coordinates": {
+        "latitude": position.latitude,
+        "longitude": position.longitude,
+      },
+      "radius": radiusMeter,
+    }),
+    FichesRetour.fromJson,
+  );
 
-    if (response.statusCode == 201) {
-      //redirection success
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const SuccessAddFiche(),
-        ),
+  Future<int> countFiche(String email) async =>
+      await _get("/user/fiche/count/${Uri.encodeComponent(email)}") as int;
+
+  Future<void> postFiche(Fiche fiche) => _post("/fiche", fiche.toJson());
+
+  Future<void> updateFiche(Fiche fiche) =>
+      _post("/user/fiche/update/${fiche.id}", fiche.toJson());
+
+  Future<void> deleteFicheById(int id, String email) =>
+      _post("/user/delete/fiche/$id", {"email": email});
+
+  Future<dynamic> _get(String path) =>
+      _send(() => _client.get(Uri.parse("$_baseUrl$path")));
+
+  Future<dynamic> _post(String path, Map<String, dynamic> body) => _send(
+    () => _client.post(
+      Uri.parse("$_baseUrl$path"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode(body),
+    ),
+  );
+
+  Future<dynamic> _send(Future<http.Response> Function() request) async {
+    final http.Response response;
+    try {
+      response = await request().timeout(_timeout);
+    } on Exception {
+      throw const ApiException(
+        "Impossible de joindre le serveur. Vérifiez votre connexion.",
       );
-    } else {
-      //add snackbar error
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const AcceuilPage(),
-        ),
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        "Le serveur a refusé la demande (${response.statusCode}).",
       );
-      Utils.showSnackBar("Une erreur est survenue, la création de la fiche n'a pas aboutie");
-
     }
-  }catch(e){
-    Utils.showSnackBar(e.toString());
-  }
-  }
-
-  Future<List<Coordinate>?> getAllCoordinates() async {
-    var url = Uri.parse("$apiUrl/coordinates");
-    var response = await client.get(url);
-
-    if (response.statusCode == 200) {
-      var jsonStatus = response.body;
-      return coordinateFromJson(jsonStatus);
-    }else {
-      throw Exception('Unexpected error occured!');
+    if (response.body.isEmpty) return null;
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw const ApiException("Réponse du serveur illisible.");
     }
   }
 
-  Future<List<FichesRetour>?> getFicheById(int id) async {
-    var url = Uri.parse("$apiUrl/fiche/coordinate/$id");
-    var response = await client.get(url);
-    if (response.statusCode == 200){
-      var json = response.body;
-      json = "["+json+"]";
-      print(json);
-      List<FichesRetour>? encode = fichesRetourFromJson(json);
-      return encode;
-    }else {
-      throw Exception('Unexpected error occured!');
-    }
-  }
-
-  Future<List<FichesRetour>?> getAllFichesRetour() async {
-    var url = Uri.parse("$apiUrl/fiches");
-    var response = await client.get(url);
-    if (response.statusCode == 200){
-      var json = response.body;
-      List<FichesRetour>? encode = fichesRetourFromJson(json);
-      return encode;
-    }else {
-      throw Exception('Unexpected error occured!');
-    }
-  }
-
-  Future<List<FichesRetour>> getAllFichesByUserMail(String mail) async {
-
-    var url = Uri.parse("$apiUrl/user/fiches/$mail");
-    var response = await client.get(url);
-
-    if (response.statusCode == 200){
-
-      var json = response.body;
-      json = json;
-      List<FichesRetour> encode = fichesRetourFromJson(json);
-      return encode;
-    }else if (response.statusCode == 403){
-      return [new FichesRetour(id: 0,helper: new Helper(id: 0),animal: new Animals(id: 0, color: ""),healthStatus: "",category: "Pas des signalement pour l'instant",
-          date: new DateTime.now(), description: "Continué à regarder autour de vous, un animal à peut être besoin d'être signaler", coordinates: new Coordinate(id: 0, latitude:0.0, longitude:0.0))];
-    }
-    else {
-      throw Exception('Unexpected error occured!');
-    }
-  }
-
-  Future<List<FichesRetour>?> getFicheRetourByRadius(Coordinate currentPosition, double radiusMeter) async{
-    var ficheRadius = new FicheAroundRadius(coordinates: currentPosition, radius: radiusMeter);
-    var json = jsonEncode(ficheRadius.toJson());
-    var url = Uri.parse("$apiUrl/coordinates/by_current_position/radius");
-    var response = await client.post(url,headers: {HttpHeaders.contentTypeHeader: "application/json"},
-        body: json);
-
-    if (response.statusCode == 200){
-
-      var json = response.body;
-      json = json;
-      List<FichesRetour> encode = fichesRetourFromJson(json);
-
-      return encode;
-    }else if (response.statusCode == 403){
-      List<FichesRetour> encodeBydefaut = [new FichesRetour(id:0,helper: new Helper(id: 0),coordinates: new Coordinate(id: 0, latitude: 0.0 , longitude: 0.0),description: '',photo: '',date: DateTime.now(),category: "",healthStatus: "",animal: new Animals(id: 0, color: ''))];
-      return encodeBydefaut;
-    }
-    else {
-      throw Exception('Unexpected error occured!');
-    }
-  }
-
-  Future<void> deleteFicheById(int id, String email) async{
-    var jsonMail = {"email":email};
-    var json = jsonEncode(jsonMail);
-    var url = Uri.parse("$apiUrl/user/delete/fiche/${id}");
-    var response = await client.post(url,headers: {HttpHeaders.contentTypeHeader: "application/json"},
-        body: json);
-    if (response.statusCode == 200){
-      return ;
-    }else if (response.statusCode == 204){
-      print("something wrong");
-    }
-    else {
-      throw Exception('Unexpected error occured!');
-    }
-  }
-
-  Future<void> updateFiche(int id, Fiche item,context) async {
-    var url = Uri.parse("$apiUrl/user/fiche/update/${id}");
-    var ficheparse = ficheToJson(item);
-    print(ficheparse);
-    var response = await client.post(url,
-        headers: {HttpHeaders.contentTypeHeader: "application/json"},
-        body: ficheparse);
-    if(response.statusCode == 204){
-
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const AcceuilPage(),
-        ),
-      );
-
-    }else{
-      print("something wrong");
-    }
-  }
-
-  Future<String> countFiche(String email) async{
-    var url = Uri.parse("$apiUrl/user/fiche/count/$email");
-    var response = await client.get(url);
-    if(response.statusCode == 200){
-      return response.body.toString();
-    }
-    else{
-      return "0";
-
-    }
-  }
-
+  static List<T> _list<T>(
+    dynamic json,
+    T Function(Map<String, dynamic>) fromJson,
+  ) => [for (final item in json as List) fromJson(item)];
 }

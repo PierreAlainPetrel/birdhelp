@@ -1,53 +1,15 @@
-// To parse this JSON data, do
-//
-//     final helper = helperFromMap(jsonString);
-
-import 'dart:convert';
-
-List<Helper> helperFromMap(String str) => List<Helper>.from(json.decode(str).map((x) => Helper.fromMap(x)));
-
-String helperToMap(List<Helper> data) => json.encode(List<dynamic>.from(data.map((x) => x.toMap())));
-
-List<Helper> helperFromJson(String str) => List<Helper>.from(json.decode(str).map((x) => Helper.fromJson(x)));
-
-String helperToJson(List<Helper> data) => json.encode(List<dynamic>.from(data.map((x) => x.toJson())));
-
+/// Personne qui signale un animal. L'API ne renvoie jamais l'email des autres.
 class Helper {
-  Helper({
-    required this.id,
-     this.firstName = "anonyme",
-     this.lastName = "anonyme",
-     this.email = "anonyme",
-  });
+  const Helper({this.firstName, this.lastName, this.email});
 
-  int id;
-  String? firstName;
-  String? lastName;
-  String? email;
+  final String? firstName;
+  final String? lastName;
+  final String? email;
 
-  factory Helper.fromMap(Map<String, dynamic> json) => Helper(
-    id: json["id"],
-    firstName: json["FirstName"],
-    lastName: json["LastName"],
-    email: json["Email"],
-  );
-
-  Map<String, dynamic> toMap() => {
-    "id": id,
-    "FirstName": firstName,
-    "LastName": lastName,
-    "Email": email,
-  };
-
-  factory Helper.fromJson(Map<String, dynamic> json) => Helper(
-    id: json["id"],
-    firstName: json["FirstName"],
-    lastName: json["LastName"],
-    email: json["Email"],
-  );
+  factory Helper.fromJson(Map<String, dynamic> json) =>
+      Helper(firstName: json["FirstName"], lastName: json["LastName"]);
 
   Map<String, dynamic> toJson() => {
-    "id": id,
     "FirstName": firstName,
     "LastName": lastName,
     "Email": email,

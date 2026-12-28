@@ -1,195 +1,153 @@
+import 'package:birdhelp/fiche_form_page.dart';
+import 'package:birdhelp/models/fiche_retour.dart';
+import 'package:birdhelp/models/helper.dart';
 import 'package:birdhelp/services/remote_service.dart';
-import 'package:birdhelp/update_fiche.dart';
 import 'package:birdhelp/utils.dart';
-import 'package:birdhelp/widget.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:fluttertoast/fluttertoast.dart';
-import 'package:rflutter_alert/rflutter_alert.dart';
-
-import 'models/fiche_retour.dart';
 
 class MesSignalements extends StatefulWidget {
-  const MesSignalements({Key? key}) : super(key: key);
+  const MesSignalements({super.key, required this.helper, this.service});
+
+  final Helper helper;
+  final RemoteService? service;
 
   @override
-  _MesSignalementsState createState() => _MesSignalementsState();
+  State<MesSignalements> createState() => _MesSignalementsState();
 }
 
 class _MesSignalementsState extends State<MesSignalements> {
+  late final _service = widget.service ?? RemoteService();
 
-  List<FichesRetour> fichesRetour = [];
-  bool isLoaded = false;
-  final user = FirebaseAuth.instance.currentUser!;
+  List<FichesRetour>? _fiches;
+  String? _error;
 
   @override
   void initState() {
-    getAllFichesUser(user.email!);
     super.initState();
+    _load();
   }
 
-
-  getAllFichesUser(String email) async {
-    var fiches = await RemoteService().getAllFichesByUserMail(email);
-    if (fiches != null && fiches.isNotEmpty) {
-      fiches.forEach((element) {
-        setState(() {
-          fichesRetour.add(element);
-        });
+  Future<void> _load() async {
+    try {
+      final fiches = await _service.getAllFichesByUserMail(
+        widget.helper.email!,
+      );
+      if (!mounted) return;
+      setState(() {
+        _fiches = fiches;
+        _error = null;
       });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     }
-    setState(() {
-      isLoaded = true;
-    });
   }
 
-  deleteFicheById(int id) {
-    RemoteService().deleteFicheById(id, user.email!);
+  Future<void> _edit(FichesRetour fiche) async {
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FicheFormPage(helper: widget.helper, fiche: fiche),
+      ),
+    );
+    if (updated == true) _load();
   }
 
+  Future<void> _delete(FichesRetour fiche) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Suppression définitive"),
+        content: const Text("Ce signalement sera supprimé définitivement."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Annuler"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Supprimer"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _service.deleteFicheById(fiche.id, widget.helper.email!);
+      if (!mounted) return;
+      setState(() => _fiches!.remove(fiche));
+      Utils.showSnackBar("Signalement supprimé", color: Colors.green);
+    } on ApiException catch (e) {
+      Utils.showSnackBar(e.message);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-          body: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Text("Mes signalements"),
-                ficheItem(),
-              ],
-            ),
-          ),
-          bottomNavigationBar: CustomWidgets.bottomAppBar(context)),
+    return Scaffold(
+      appBar: AppBar(title: const Text("Mes signalements")),
+      body: SafeArea(child: _body()),
     );
   }
 
-
-  Widget ficheItem(){
-
-    return Visibility(
-      visible: isLoaded,
-      replacement: Center(
-        child: CircularProgressIndicator(),
-      ),
-      child: ListView.separated(
-        controller: ScrollController(),
-        shrinkWrap: true,
-        itemBuilder: (context, index) {
-          final item = fichesRetour[index];
-          return buildListTile(item);
-        },
-        separatorBuilder: (context, index) => Divider(),
-        itemCount: fichesRetour.length,
-      ),
-    );
-  }
-
-
-  Widget buildListTile(FichesRetour item) {
-    return Slidable(
-
-      // The start action pane is the one at the left or the top side.
-      startActionPane: ActionPane(
-        // A motion is a widget used to control how the pane animates.
-        motion: const ScrollMotion(),
-
-        // All actions are defined in the children parameter.
-        children: [
-          SlidableAction(
-            onPressed: _doNothing,
-            backgroundColor: Color(0xFF21B7CA),
-            foregroundColor: Colors.white,
-            icon: Icons.share,
-            label: 'Share',
-          ),
-        ],
-      ),
-
-      // The end action pane is the one at the right or the bottom side.
-      endActionPane: ActionPane(
-        motion: ScrollMotion(),
-        children: [
-          SlidableAction(
-            onPressed: (context)=> _updateFiche(item),
-            backgroundColor: Color(0xFF7BC043),
-            foregroundColor: Colors.white,
-            icon: Icons.archive,
-            label: 'Modifier',
-          ),
-          // A SlidableAction can have an icon and/or a label.
-          SlidableAction(
-            onPressed: (context) => _alert(item),
-            backgroundColor: Color(0xFFFE4A49),
-            foregroundColor: Colors.white,
-            icon: Icons.delete,
-            label: 'Delete',
-          ),
-        ],
-      ),
-
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-        leading: CircleAvatar(
-          radius: 28,
-          backgroundImage: NetworkImage(item.photo ??
-              "https://p7.hiclipart.com/preview/965/769/114/pokemon-go-pikachu-squirtle-charmander-pokemon-png.jpg"),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _body() {
+    final fiches = _fiches;
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              item.category!,
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(item.description!)
+            Text(_error!, textAlign: TextAlign.center),
+            TextButton(onPressed: _load, child: const Text("Réessayer")),
           ],
         ),
-      ),
+      );
+    }
+    if (fiches == null) return const Center(child: CircularProgressIndicator());
+    if (fiches.isEmpty) {
+      return const Center(child: Text("Pas de signalement pour l'instant"));
+    }
+    return ListView.separated(
+      itemCount: fiches.length,
+      separatorBuilder: (_, _) => const Divider(),
+      itemBuilder: (_, index) => _tile(fiches[index]),
     );
   }
 
-  void _alert(item) {
-    Alert(
-      context: context,
-      type: AlertType.warning,
-      title: "SUPPRESSION DEFINITIVE",
-      desc: "En poursuivant vous allez supprimé définivement ce signalement",
-      buttons: [
-        DialogButton(
-          child: Text(
-            "Compris",
-            style: TextStyle(color: Colors.white, fontSize: 20),
+  Widget _tile(FichesRetour fiche) {
+    return Slidable(
+      key: ValueKey(fiche.id),
+      endActionPane: ActionPane(
+        motion: const ScrollMotion(),
+        children: [
+          SlidableAction(
+            onPressed: (_) => _edit(fiche),
+            backgroundColor: const Color(0xFF7BC043),
+            foregroundColor: Colors.white,
+            icon: Icons.edit,
+            label: "Modifier",
           ),
-          onPressed: () => _deleteItem(item),
-          color: Color.fromRGBO(0, 179, 134, 1.0),
+          SlidableAction(
+            onPressed: (_) => _delete(fiche),
+            backgroundColor: const Color(0xFFFE4A49),
+            foregroundColor: Colors.white,
+            icon: Icons.delete,
+            label: "Supprimer",
+          ),
+        ],
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: CircleAvatar(
+          radius: 28,
+          foregroundImage: fiche.photo == null
+              ? null
+              : NetworkImage(fiche.photo!),
+          child: Utils.animalIcon(fiche.category),
         ),
-      ],
-    ).show();
+        title: Text(fiche.category),
+        subtitle: Text(fiche.description),
+        onTap: () => _edit(fiche),
+      ),
+    );
   }
-
-  _updateFiche(FichesRetour item){
-    Navigator.push( context, MaterialPageRoute( builder: (context) => UpdateFiche(fiche: item)));
-  }
-
-  void _deleteItem(item) {
-    setState(() {
-      deleteFicheById(item.id!);
-      fichesRetour.remove(item);
-      Utils.showSnackBar("Vous avez suppimé la fiche");
-      Navigator.pop(context);
-    });
-  }
-
-  void _doNothing(BuildContext context) {
-    Fluttertoast.showToast(msg: 'Développement en cours');
-  }
-
-
 }
